@@ -9,10 +9,13 @@ pload_prim = mpc.pload_prim/(1000*10);% 10为基准值 最后得到的负荷为�
 qload_prim = mpc.qload_prim/(1000*10);
 a = 3.715; % 单时段所有节点有功容量,MW
 b = 2.3; % 单时段所有节点无功容量,MW
-pload = pload/a;% 得到各个时段与单时段容量的比例系数
-qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
-pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
-qload = qload_prim*qload;
+% pload = pload/a;% 得到各个时段与单时段容量的比例系数
+% qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
+% pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
+% qload = qload_prim*qload;
+lambda_load = mpc.pload / 3.715;
+pload = pload_prim*lambda_load; % 得到各个时段与单时段容量的比例系数
+qload = qload_prim*lambda_load; % 假设有功负荷曲线与无功负荷比例相同;有功和无功采用相同的时间缩放系数
 % 选取9时作为故障隔离时间
 pload = pload(:,9);
 qload = qload(:,9);
@@ -39,7 +42,7 @@ Umin=[1*1*ones(1,T);0.94*0.94*ones(32,T)];
 
 %% 验证节点重要性-学校,医院等关键场所赋予更高权重
 Importance = [10 1 3 1 1 1 10 3 1 1 1 3 1 3 1 1 1 10 1 1 3 1 1 1 10 1 1 1 3 1 10 1 1];
-[A, W] = node_importance(branch(1:32,1:2),Importance,pload);
+[A, W] = node_importance_33(branch(1:32,1:2),Importance,pload);
 
 %% 1. 重新定义物理出力限值(Gemini新加入)
 % 初始化所有节点出力上限为 0

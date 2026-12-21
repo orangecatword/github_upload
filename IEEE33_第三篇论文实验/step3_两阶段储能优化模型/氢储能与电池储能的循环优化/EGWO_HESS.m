@@ -4,25 +4,15 @@ function[idx_H,vals_H,f2] = EGWO_HESS(idx,vals)
 N   = 10;          % 种群规模
 d   = 33;          % 维度（IEEE33 节点）
 Max_iter = 10;     % 最大迭代次数
-limit = [0.05, 2];   % 连续编码范围
-candidate_nodes = [6 8 23 24 30]; % 5个节点重要性最高的点
+limit = [0, 1];   % 连续编码范围
+% candidate_nodes = [24 25 23 7 8]; % 5个节点重要性最高的点
+candidate_nodes = [24 25 23 7 8 6 30 31 32 9]; % 10个节点重要性最高的点
 allowed_idx = setdiff(candidate_nodes,idx); % 节点选择范围
 
-% 初始化方法Halton法-具体解释见ChatGPT回答
-p = haltonset(d);
-p.Skip = 100;
-p.Leap = 10;
-p = scramble(p,'RR2');
-H = net(p,N);
-x1 = limit(1) + (limit(2) - limit(1)) .* H;
 %% ================== 初始化种群 ==================
 x = limit(1) + (limit(2) - limit(1)) .* rand(N, d);
-% 强制每个个体去掉禁止位置外仅选择 3 个非零变量
 for i = 1:N
-    % all_idx = 1:d;
-    % allowed_idx = setdiff(all_idx, forbidden_idx);
-    % idx_H = allowed_idx(randperm(length(allowed_idx), 3));
-    num = randi(size(allowed_idx,2)); % 在 1、2、3、4、5 中等概率随机选择一个整数
+    num = randi(1);
     idx_H = allowed_idx(randperm(length(allowed_idx), num));
     mask = false(1, d);
     mask(idx_H) = true;
@@ -70,7 +60,6 @@ for iter = 1:Max_iter
     % a = 2 - iter * (2 / Max_iter);   % 收敛因子 a为从2到0线性递减的函数
     var = exp(-100*iter/Max_iter);
     % a = 2 * (1 - iter/Max_iter)^2; % 非线性收敛因子,使得a能更快的降为1
-
     % lamda = var * randn; % 模拟随机误差
 
     xp = 0.5*Alpha_pos + 0.3*Beta_pos + 0.2*Delta_pos;
@@ -93,7 +82,7 @@ for iter = 1:Max_iter
     %% 改进的矩阵稀疏化，使其可以避免选择分布式电源位置
     for i = 1:N
         [~, idx_H] = sort(abs(x(i, allowed_idx)), 'descend');
-        num = randi(size(allowed_idx,2));
+        num = randi(1);
         mask = false(1, d);
         mask(allowed_idx(idx_H(1:num))) = true;
         % ---------- 4. 稀疏化 ----------
@@ -102,7 +91,7 @@ for iter = 1:Max_iter
 
     %% ---------- 记录与可视化 ----------
     record(iter) = Alpha_score;
-    figure(5)
+    figure(3)
     subplot(1,2,1);
     bar(Alpha_pos);
     title(['迭代 ', num2str(iter), ' - 最优非零元素分布']);
@@ -121,7 +110,7 @@ disp(['最优目标值：', num2str(Alpha_score)]);
 disp(['储能位置：', num2str(find(Alpha_pos ~= 0))]);
 disp(['对应容量：', num2str(Alpha_pos(Alpha_pos ~= 0))]);
 
-figure(6);
+figure(4);
 subplot(1,2,1);
 bar(Alpha_pos);
 title('最终最优变量分布');

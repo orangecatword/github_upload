@@ -34,7 +34,7 @@ h.XDisplayLabels = string(1:123);
 h.YDisplayLabels = {'no ess', 'PSO', 'GWO', 'BPSO-PSO', 'BPSO-GWO','BPSO-EGWO'};
 
 % --- 改进 2: 将标题移动至最右侧 ---
-h.Title = 'Fault Recovery Rate'; 
+h.Title = 'Fault Recovery Rate (p.u.)'; 
 
 % 其他轴标签设置
 h.XLabel = 'Node';
@@ -58,3 +58,7 @@ h.FontSize = 10;
 % 设置窗口位置和大小：[左, 下, 宽度, 高度]
 % set(gcf, 'Units', 'pixels', 'Position', [10, 10, 4000, 200]);
 set(gcf, 'Units', 'pixels', 'Position', [50, 200, 1400, 250]);
+
+% --- 新增：将横坐标的 1 和 123 恢复为正常水平显示 ---
+drawnow;
+set(struct(h).NodeChildren(3), 'XTickLabelRotation', 0);

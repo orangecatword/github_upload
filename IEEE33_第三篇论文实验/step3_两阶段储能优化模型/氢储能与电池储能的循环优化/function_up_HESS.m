@@ -1,6 +1,5 @@
 function[objective] = function_up_HESS(x,idx,vals) 
 
-%% 功能：将1×33向量分解为3个独热向量 + 非零值列表 下层
 %% 1.设参
 N = 10; % 样本数
 objective = zeros(N,1);
@@ -33,22 +32,12 @@ Rps2 = zeros(5,1);
 Rps3 = zeros(5,1);
 Rps4 = zeros(5,1);
 Rps5 = zeros(5,1);
-
                           
-% 建立20个样本
 for i = 1:N
-
-% x = [0	0	0	0	0	0.122372814151381	0	0.442246481586313	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0.298942584145761	0.331494033628370	0	0	0	0	0	0.587744562955325	0	0	0];
 % ===== 1️⃣ 找出非零元素位置与数值 =====
 idx_H = find(x(i,:) ~= 0);      % 非零元素索引
 vals_H = x(i,idx_H);              % 非零元素取值
 
-% 2026.8.28得到的优化结果 objective r_load 
-% idx = [8 23 30];
-% vals = [0.5225     0.51139     0.46168];
-% 2026.9.7 增加氢储能大容量以及缓启动性质后的优化结果
-% idx = [6 8 24 30];
-% vals = [0.11449 0.45127 0.48763 0.45135];
 N_1 = [11; 23; 6; 3; 20];
 N_2 = [29 2; 24 14; 22 7; 12 17; 18 26];
 N_3 = [30 28 25; 23 14 3; 28 5 20; 30 10 19; 19 30 23];
@@ -67,16 +56,20 @@ toc
 
 gamma = 0.08;   % 年现率
 alpha = 20;     % 项目寿命，建议 20 年; 电池每10年更换1次
+% 涉及到储能配置数量的成本
+B_install_cost = 1;      % 万美元/站
+H_install_cost = 2;      % 万美元/站
 Ees_cost = 105; % 电池配置价格 单位:万美元/10MWh 
-EH_cost   = 45; % 氢电池配置价格
+% EH_cost   = 45; % 氢电池配置价格
+EH_cost   = 85;
 % 初始投资成本
-% C_inv = Ees_cost*sum(vals)+EH_cost*0.3;
-C_inv = Ees_cost*sum(vals)+EH_cost*sum(vals_H); % 当前氢储能的容量为1
+C_inv = Ees_cost*sum(vals)+EH_cost*sum(vals_H)+B_install_cost*size(idx,2)+H_install_cost*size(idx_H,2); % 当前氢储能的容量为1
 % 重置成本
 C_rep = Ees_cost*sum(vals)/(1+gamma)^10+EH_cost*sum(vals_H)/(1+gamma)^10;
 % 资本回收系数
 CRF = (gamma*(1+gamma)^alpha)/((1+gamma)^alpha-1);
-X = CRF*(C_inv+C_rep)/365; 
+% X = CRF*(C_inv+C_rep)/365; 
+X = CRF*(C_inv+C_rep)/18; % 365*0.05
 
 % 不同N-K情况概率占比 40.70% 33.20% 17.47% 6.67% 1.97%
 % N-1: 11; 23; 6; 3; 20                                                             对应概率: 0.298	0.258	0.224	0.128	0.092
@@ -96,7 +89,6 @@ ob3 = p3*f3;
 ob4 = p4*f4;  
 ob5 = p5*f5;
 objective(i,:) = 0.407*ob1 + 0.332*ob2 + 0.1747*ob3 + 0.0667*ob4 + 0.0197*ob5 + X;
-
 
 r1 = p1*r_load1;
 r2 = p2*r_load2;
@@ -119,15 +111,12 @@ R4 = p4*R_load4';
 R5 = p5*R_load5';
 R_load = 0.407*R1 + 0.332*R2 + 0.1747*R3 + 0.0667*R4 + 0.0197*R5;
 
-% 以往计算用户平均停电时间都是直接数数，现在不能继续采用此方法
-% 计算供电可靠性Rps
 P1 = p1*Rps1;
 P2 = p2*Rps2;
 P3 = p3*Rps3;
 P4 = p4*Rps4;
 P5 = p5*Rps5;
 Rps = 0.407*P1 + 0.332*P2 + 0.1747*P3 + 0.0667*P4 + 0.0197*P5;
-
 end
 
 

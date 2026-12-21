@@ -9,10 +9,14 @@ pload_prim = mpc.bus(:,3);% grid_IEEE123_1 基准单位为1MVA
 qload_prim = mpc.bus(:,4);
 a = 3.49; % 单时段所有节点有功容量,MW  3.49MW+1.92jkVA
 b = 1.92; % 单时段所有节点无功容量,MW
-pload = pload/a;% 得到各个时段与单时段容量的比例系数
-qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
-pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
-qload = qload_prim*qload;
+% pload = pload/a;% 得到各个时段与单时段容量的比例系数
+% qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
+% pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
+% qload = qload_prim*qload;
+lambda_load = mpc.pload / 3.49;
+pload = pload_prim*lambda_load; % 得到各个时段与单时段容量的比例系数
+qload = qload_prim*lambda_load; % 假设有功负荷曲线与无功负荷比例相同;有功和无功采用相同的时间缩放系数
+
 % 选取9时作为故障隔离时间
 pload = pload(:,9);
 qload = qload(:,9);
@@ -38,7 +42,7 @@ Umin=[1*1*ones(1,T);0.94*0.94*ones(122,T)];
 
 %% 验证节点重要性-学校,医院等关键场所赋予更高权重
 Importance = [3	 1	1	1	1	1	3	1	1	1	1	1	1	1	1	1	1	3	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	3	1	1	1	1	1	1	1	1	1	1	1	10	10	10	1	3	1	1	1	1	1	1	1	1	1	1	1	1	1	10	10	1	1	1	1	1	1	1	1	1	10	1	1	1	1	1	1	1	1	1	1	3	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	3	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1];
-[A, W] = node_importance(branch(1:124,1:2),Importance,pload);
+[A, W] = node_importance(branch(1:122,1:2),Importance,pload);
 
 %% 1. 重新定义物理出力限值(Gemini新加入)
 % 初始化所有节点出力上限为 0
@@ -169,7 +173,7 @@ ob2 = sum(sum(pload.*(Importance'*ones(1,T))));
 F_L = ob1/ob2; % 包含权重的负荷损失率
 
 % 目标函数-拓扑指标
-[L_reach] = calculate_L_reach(Result, branch(1:124,1:2)); % 节点可达性
+[L_reach] = calculate_L_reach(Result, branch(1:122,1:2)); % 节点可达性
 
 %% 5.设求解器
 % tic

@@ -2,21 +2,16 @@
 % clc
 % warning off
 %% 按照文章统一参数
-%% 将时间T从1:4变为1
 function[objective,r_load,V_bias,R_load,Rps] = function_down_AOA(es_nodes,Ees_max,H2_nodes,H2_max,Result)
 
 % 筛选的5个节点重要性最高的点
 % candidate_nodes = [24 23 6 8 30];
 N_candidate = length(es_nodes);
 
-% 现将氢储能作为固定值加入
-% H2_nodes = [9]; % 节点9在节点重要性排名中排第6;选择两个氢储能节点以避免由于故障断路而导致大部分节点无法供电
-
-% H2_max = [1]; % 0.5*4=2
-% 按照ChatGPT建议以及运行时间推算,将氢储能最大容量设置为储能最大容量的四倍
+% H2_max = [1];
+% 按照ChatGPT建议以及运行时间推算,将氢储能最大容量和设置为电池储能最大容量和的四倍 即 0.5*4 = 1*2
 % αH = 0.5
 N_H = length(H2_nodes);
-
 
 %% 1.设参
 mpc = case33bw2;
@@ -25,10 +20,14 @@ pload_prim = mpc.pload_prim/(1000*10);% 10为基准值 最后得到的负荷为�
 qload_prim = mpc.qload_prim/(1000*10);
 a = 3.715; % 单时段所有节点有功容量,MW
 b = 2.3; % 单时段所有节点无功容量,MW
-pload = pload/a;% 得到各个时段与单时段容量的比例系数
-qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
-pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
-qload = qload_prim*qload;
+% pload = pload/a;% 得到各个时段与单时段容量的比例系数
+% qload = pload/b;% 假设有功负荷曲线与无功负荷曲线相同
+% pload = pload_prim*pload;% 得到33*24的负荷值,每一个时间段每个节点的负荷
+% qload = qload_prim*qload;
+lambda_load = mpc.pload / 3.715;
+pload = pload_prim*lambda_load; % 得到各个时段与单时段容量的比例系数
+qload = qload_prim*lambda_load; % 假设有功负荷曲线与无功负荷比例相同;有功和无功采用相同的时间缩放系数
+
 % 选取9-12时作为故障隔离时间
 pload = pload(:,9:12);
 qload = qload(:,9:12);
@@ -109,7 +108,6 @@ Pfc = sdpvar(N_H, T, 'full');       % 氢气通过燃料电池发电功率 P^F (
 
 EHS = sdpvar(N_H, T, 'full');   % 售出的氢能量，单位应与 EH 一致
 
-
 %% 3.设约束
 Constraints = [];    
 %% 储能约束-可以取消充放电的功率和最好一致的约束，以增强储能供电能力
@@ -133,15 +131,13 @@ Constraints = [Constraints;
     Pfc >= 0;
     Pel == 0;
     Pfc <= 0.1*u_fc.*(H2_max*ones(1,T));
-    EH(:,1) == 0.5*H2_max;
     Pfc(:,1) <= 0.1*0.5*H2_max; % HESS的慢启动性质
-    
+    EH(:,1) == 0.5*H2_max;    
     EH >= 0.2 * H2_max*ones(1,T+1);
     EH <= 0.8 * H2_max*ones(1,T+1)
     ];
 Constraints = [Constraints;
     EH(:, 2:T+1) == EH(:, 1:T) + 0.9*Pel - 1.1*Pfc];
-
 
 %% 潮流约束
 % 节点功率约束
@@ -183,7 +179,6 @@ end
 
 Constraints=[Constraints,sum(Zij,1) <= 32];
 Constraints=[Constraints,sum(Zij(1:32,:),1) >= 32-size(Result,2)];
-
 
 %二阶锥约束  
 for i = 1:37
@@ -235,7 +230,7 @@ ops.cplex.preprocessing.presolve = 1; % 启用预处理
 ops.cplex.workmem = 4096; 
 ops.cplex.mip.strategy.search = 1;  % 使用动态搜索
 ops.cplex.mip.tolerances.mipgap = 0.0001;  % 放宽最优间隙
-ops.cplex.mip.tolerances.absmipgap = 1e-3; % 绝对间隙yyy
+ops.cplex.mip.tolerances.absmipgap = 1e-3; % 绝对间隙
 ops.cplex.mip.strategy.heuristicfreq = 50; % 调整启发式频率
 ops.cplex.threads = 1;        % ⭐ 关键 限制每个 CPLEX 求解器仅用 1 线程
 ops.cplex.parallel = 0;       % ⭐ 关键 禁用 CPLEX 内部并行
@@ -251,9 +246,8 @@ R_load = value(R_load);
 
 % 供电可靠性
 t_sum = 0;
-t_sum = nnz(value(lamda) <= 1e-4); % nnz:计算非零元素的数量
-t_sum = t_sum-4; % 减去节点1的4个时刻
-Rps  = 1-t_sum/32;
+t_sum = nnz(value(lamda) <= 1e-4)-1*4; % nnz:计算为零元素的数量;t_sum:表示所有情况下的累积用户中断持续时间
+Rps  = 1-t_sum/((nb-1)*T); % 1-所有用户中断持续时间/(用户数*时间)
 %% 6.输出AMPL模型
 %saveampl(Constraints,objective,'mymodel');
 %% 7.分析错误标志
@@ -266,7 +260,6 @@ end
 %% 8.得到运行结果
 U = value(U);Iij = value(Iij);Pij = value(Pij);Qij = value(Qij);Pg = value(Pg);
 Zij = value(Zij);lamda = value(lamda);
-% Fij = value(Fij);Wj = value(Wj);
 Pes_c = value(Pes_c);Pes_dc = value(Pes_dc);Ees = value(Ees);
 Pfc = value(Pfc);
 end

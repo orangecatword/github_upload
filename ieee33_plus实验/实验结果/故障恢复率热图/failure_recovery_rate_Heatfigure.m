@@ -21,7 +21,7 @@ h.XDisplayLabels = string(1:33);
 h.YDisplayLabels = {'no ess', 'PSO', 'GWO', 'BPSO-PSO', 'BPSO-GWO','BPSO-EGWO'};
 
 % --- 改进 2: 将标题移动至最右侧 ---
-h.Title = 'Fault Recovery Rate'; 
+h.Title = 'Fault Recovery Rate (p.u.)'; 
 
 % 其他轴标签设置
 h.XLabel = 'Node';
